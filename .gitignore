@@ -5,3 +5,4 @@ output/
 tests/*.wav
 separated/
 *.egg-info/
+.DS_Store
