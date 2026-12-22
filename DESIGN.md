@@ -48,8 +48,17 @@ double-clickable, and can be zipped and shared as a unit.
 
 ### MIDI file
 
-- **Track 1 — Chords**: block chords (sustained for each chord's duration),
-  GM piano. Best-guess chords are included even where confidence is low.
+- **Track 1 — Chords**: GM piano, played like a pianist comping *with the
+  song* rather than frozen blocks. A Comping Plan (`comping.py`) learns the
+  groove from the percussion transcription — kick/snare accents become the
+  bar's comping slots (syncopations favoured), per-bar percussion energy
+  drives the dynamics, off-beat hits just before a chord change become
+  pushes (anticipated chords), bars with no percussion are played as one
+  sustained ballad chord, and bass onsets stand in when the song has no
+  drums. Each strike is slightly rolled bottom-up (tighter on stabs),
+  bass/top voices brought out, humanized timing & velocity (seeded,
+  deterministic). Best-guess chords are included even where confidence
+  is low.
 - **Track 2 — Bass Line**: transcribed notes, GM fingered electric bass.
 - Tempo map embedded; notes quantized to the Beat Grid.
 

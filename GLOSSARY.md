@@ -28,5 +28,9 @@ _Avoid_: html play, viewer
 **Beat Grid**:
 The detected tempo and beat/bar positions of the **Source**. **Chord Progression** changes and **Bass Line** notes are quantized to it, and it defines the MIDI file's tempo.
 
+**Comping Plan**:
+The rhythm the MIDI piano plays the **Chord Progression** with, derived from the **Source**'s own groove (percussion accents, or **Bass Line** onsets when there are no drums) instead of one strike per chord.
+_Avoid_: humanization (that's only the rendering touch: roll, jitter, voicing), accompaniment pattern
+
 **Analysis**:
 One run of the pipeline over one **Source**, producing one output folder containing the MIDI file and both **Player Pages**.
