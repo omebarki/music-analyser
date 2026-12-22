@@ -6,12 +6,13 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import bassline, beatgrid, chords as chords_mod, midifile, players, separate, source
+from . import (bassline, beatgrid, chords as chords_mod, drums as drums_mod,
+               midifile, players, separate, source)
 
 
 def run(input_arg: str, out_root: Path, title_override: str | None = None) -> Path:
     t0 = time.time()
-    steps = 7
+    steps = 8
 
     with tempfile.TemporaryDirectory(prefix="music-analyser-") as tmp:
         workdir = Path(tmp)
@@ -46,12 +47,17 @@ def run(input_arg: str, out_root: Path, title_override: str | None = None) -> Pa
         bass_notes = bassline.transcribe_bass(stems.bass, grid)
         print(f"  {len(bass_notes)} bass notes")
 
-        _step(6, steps, "Writing MIDI file")
+        _step(6, steps, "Transcribing percussion (kick / snare / hi-hat)")
+        drum_hits = drums_mod.transcribe_drums(stems.drums, grid)
+        print(f"  {len(drum_hits)} drum hits")
+
+        _step(7, steps, "Writing MIDI file")
         midi_path = midifile.write_midi(
-            out_dir / f"{source.safe_folder_name(src.title)}.mid", grid, chords, bass_notes)
+            out_dir / f"{source.safe_folder_name(src.title)}.mid", grid, chords,
+            bass_notes, drum_hits)
         print(f"  {midi_path.name} (import into GarageBand)")
 
-        _step(7, steps, "Building player pages")
+        _step(8, steps, "Building player pages")
         players.build_output(out_dir, src.title, grid, chords, bass_notes,
                              original_m4a, bass_m4a)
 

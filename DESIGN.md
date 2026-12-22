@@ -97,7 +97,7 @@ uv run analyse ~/Music/song.mp3 -o ~/Desktop --title "My Song"
 |---|----------|
 | Q1 | CLI producing an output folder (web UI possible later) |
 | Q2 | Heavyweight local ML accepted (Demucs + Basic Pitch) for quality |
-| Q3 | MIDI = 2 tracks: Bass Line + Chords (melody/drums later, maybe) |
+| Q3 | MIDI = 3 tracks: Bass Line + Chords + Drums on channel 10 (melody later, maybe) |
 | Q4 | Players toggle original audio ↔ synth; default original |
 | Q5 | Chord vocabulary: triads + 7ths; labels in English **and** French notation |
 | Q6 | Fully local, no cloud APIs |
