@@ -1,0 +1,103 @@
+# Music Analyser — Design
+
+Agreed 2025-12-22 after a grilling session. Vocabulary: see [GLOSSARY.md](./GLOSSARY.md).
+
+## What it is
+
+A **fully local CLI tool** (no cloud APIs, no accounts). You give it an audio file or a
+YouTube link; it produces one self-contained output folder per Analysis containing a
+GarageBand-importable MIDI file and two interactive HTML Player Pages.
+
+## Pipeline
+
+Python project managed by `uv` (modern Python, independent of the system 3.9).
+Progress is printed per step.
+
+1. **Input** — a local audio file, or a single-video YouTube URL (no playlists)
+   downloaded audio-only at best quality via `yt-dlp`. Downloads are for personal
+   use and kept locally in the output folder.
+2. **Source separation** — [Demucs](https://github.com/facebookresearch/demucs)
+   isolates the Stems: bass, drums, vocals, other. Expect 1–5 min per song on this
+   Mac; model weights (a few GB) download on first run.
+3. **Beat Grid** — tempo + beat/downbeat detection. Chord changes and bass notes are
+   quantized to it; it also defines the MIDI tempo so GarageBand imports on-grid.
+4. **Chord Progression** — detected from the harmonic content. Vocabulary:
+   major/minor triads + 7th chords. Each Chord Label carries a confidence;
+   low-confidence chords are flagged.
+5. **Bass Line** — note transcription of the bass Stem via
+   [Basic Pitch](https://github.com/spotify/basic-pitch) (Spotify).
+
+## Outputs
+
+```
+output/<song title>/
+├── <song title>.mid    ← import into GarageBand
+├── chords.html         ← chord Player Page
+├── bass.html           ← bass Player Page
+└── assets/             ← original audio, bass stem, analysis JSON, synth samples
+```
+
+The HTML pages reference `assets/` relatively: the folder works offline,
+double-clickable, and can be zipped and shared as a unit.
+
+### MIDI file
+
+- **Track 1 — Chords**: block chords (sustained for each chord's duration),
+  GM piano. Best-guess chords are included even where confidence is low.
+- **Track 2 — Bass Line**: transcribed notes, GM fingered electric bass.
+- Tempo map embedded; notes quantized to the Beat Grid.
+
+### Chord Player Page (`chords.html`)
+
+- Large "now playing" Chord Label in **dual notation**, both shown at once:
+  English on top, French solfège beneath (e.g. **Am7** / *La m7*).
+- Horizontal timeline of the whole progression laid out in bars; current chord
+  highlighted, playhead sweeps, beat pulse, click-to-seek, play/pause.
+- Low-confidence chords shown greyed with a "?".
+
+### Bass Player Page (`bass.html`)
+
+- **Both** visualizations on one page:
+  - Piano-roll: notes as horizontal blocks scrolling past a playhead.
+  - 4-string bass fretboard: fretted position lights up on each note.
+- Same transport controls as the chord page.
+
+### Playback (both pages)
+
+Toggleable sound source, **default = original audio** (full mix on the chord page,
+bass stem on the bass page):
+
+- *Original*: the real recording, animation overlaid in sync — best for verifying
+  the analysis.
+- *Synth*: sampled instruments (soundfont-based JS player, ~2 MB of piano/bass
+  samples cached in `assets/`) rendering exactly what was detected.
+
+## CLI
+
+```
+uv run analyse "https://youtube.com/watch?v=..."
+uv run analyse ~/Music/song.mp3 -o ~/Desktop --title "My Song"
+```
+
+- Default output: `./output/<song title>/`
+- Title auto-derived from the YouTube title or the filename; `--title` overrides.
+
+## Decisions log (from the grilling rounds)
+
+| # | Decision |
+|---|----------|
+| Q1 | CLI producing an output folder (web UI possible later) |
+| Q2 | Heavyweight local ML accepted (Demucs + Basic Pitch) for quality |
+| Q3 | MIDI = 2 tracks: Bass Line + Chords (melody/drums later, maybe) |
+| Q4 | Players toggle original audio ↔ synth; default original |
+| Q5 | Chord vocabulary: triads + 7ths; labels in English **and** French notation |
+| Q6 | Fully local, no cloud APIs |
+| Q7 | Folder-with-assets layout (no base64 single-file pages) |
+| Q8 | Chord page: big current chord + bar timeline + playhead + beat pulse |
+| Q9 | Bass page: piano-roll **and** fretboard |
+| Q10 | Beat detection + quantization + tempo written into MIDI |
+| Q11 | Dual notation shown simultaneously, no toggle |
+| Q12 | yt-dlp, single videos, audio-only, kept in assets/ |
+| Q13 | Low-confidence chords greyed + "?" in players, best guess kept in MIDI |
+| Q14 | `uv`-managed Python; `uv run analyse <input> [-o DIR] [--title NAME]` |
+| Q15 | Synth mode uses sampled instruments (soundfont), not oscillators |
