@@ -16,14 +16,20 @@ Progress is printed per step.
 1. **Input** — a local audio file, or a single-video YouTube URL (no playlists)
    downloaded audio-only at best quality via `yt-dlp`. Downloads are for personal
    use and kept locally in the output folder.
-2. **Source separation** — [Demucs](https://github.com/facebookresearch/demucs)
-   isolates the Stems: bass, drums, vocals, other. Expect 1–5 min per song on this
-   Mac; model weights (a few GB) download on first run.
-3. **Beat Grid** — tempo + beat/downbeat detection. Chord changes and bass notes are
+2. **Source separation** — two-pass ensemble: a
+   [Mel-Band RoFormer](https://arxiv.org/abs/2310.01809) checkpoint (via
+   `audio-separator`) removes the vocals, then
+   [htdemucs_ft](https://github.com/facebookresearch/demucs) splits the vocal-free
+   instrumental into the remaining Stems: bass, drums, other. Expect several minutes
+   per song on this Mac; model weights (a few GB) download on first run.
+3. **Beat Grid** — tempo + beat/downbeat detection with
+   [Beat This!](https://github.com/CPJKU/beat_this) (CPJKU, ISMIR 2024); librosa
+   fallback when the checkpoint can't load. Chord changes and bass notes are
    quantized to it; it also defines the MIDI tempo so GarageBand imports on-grid.
-4. **Chord Progression** — detected from the harmonic content. Vocabulary:
-   major/minor triads + 7th chords. Each Chord Label carries a confidence;
-   low-confidence chords are flagged.
+4. **Chord Progression** — the vocal-free instrumental is transcribed by the
+   [ISMIR 2019 large-vocabulary chord model](https://github.com/music-x-lab/ISMIR2019-Large-Vocabulary-Chord-Recognition)
+   (`lv-chordia`: 5-CNN ensemble + HMM decoding). Vocabulary: triads, 6/7/9/11/13,
+   sus, dim/aug, and inversions (slash chords).
 5. **Bass Line** — note transcription of the bass Stem via
    [Basic Pitch](https://github.com/spotify/basic-pitch) (Spotify).
 

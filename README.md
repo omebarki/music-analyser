@@ -17,7 +17,8 @@ the vocabulary.
 ## Requirements
 
 - macOS (tested) or Linux, with [uv](https://docs.astral.sh/uv/) and `ffmpeg` installed
-- A few GB free for ML model downloads on first run (Demucs, Basic Pitch, soundfonts)
+- A few GB free for ML model downloads on first run (RoFormer, Demucs, Beat This!,
+  chord model, Basic Pitch, soundfonts)
 
 ## Usage
 
@@ -42,9 +43,13 @@ The folder is self-contained: zip it, share it, it works offline.
 ## How it works
 
 1. **yt-dlp** downloads the audio (YouTube input only)
-2. **Demucs** separates the mix into bass / drums / vocals / other stems
-3. **librosa** tracks tempo and beats on the drums stem; everything is quantized to that grid
-4. Chords: beat-synchronous chroma → template matching (maj/min triads + 7ths) → Viterbi
+2. Separation in two passes: **Mel-Band RoFormer** (state of the art) removes the vocals,
+   then **htdemucs_ft** splits the vocal-free instrumental into bass / drums / other
+3. **Beat This!** (CPJKU, ISMIR 2024) detects tempo, beats and downbeats on the full mix;
+   everything is quantized to that grid (librosa fallback if the model can't load)
+4. Chords: the vocal-free instrumental goes through the **ISMIR 2019 large-vocabulary
+   chord model** (5-CNN ensemble + HMM), then labels — including inversions like `C/E`
+   and extended chords — are snapped to beats
 5. **Basic Pitch** transcribes the bass stem to notes
 6. **pretty_midi** writes the 2-track MIDI; static HTML/JS players are assembled with the data inlined
 

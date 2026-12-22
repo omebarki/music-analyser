@@ -25,16 +25,17 @@ def run(input_arg: str, out_root: Path, title_override: str | None = None) -> Pa
         assets.mkdir(parents=True, exist_ok=True)
         original_m4a = source.transcode_to_m4a(src.audio_path, assets / "original.m4a")
 
-        _step(2, steps, "Separating stems (Demucs — slowest step, model downloads on first run)")
+        _step(2, steps, "Separating stems (RoFormer + Demucs — slowest step, "
+                        "models download on first run)")
         stems = separate.separate(src.audio_path, workdir)
         bass_m4a = source.transcode_to_m4a(stems.bass, assets / "bass.m4a")
 
-        _step(3, steps, "Detecting tempo and beats")
+        _step(3, steps, "Detecting tempo, beats and downbeats (Beat This!)")
         grid = beatgrid.detect_beats(src.audio_path, stems.drums)
         print(f"  tempo: {grid.bpm} BPM, {len(grid.beats)} beats over {grid.duration:.1f}s")
 
-        _step(4, steps, "Detecting chord progression")
-        chords = chords_mod.detect_chords(stems.other, stems.bass, grid)
+        _step(4, steps, "Detecting chord progression (ISMIR 2019 neural ensemble)")
+        chords = chords_mod.detect_chords(stems.instrumental, grid)
         beatgrid.choose_downbeat_phase(
             grid, [seg.start_beat for seg in chords if seg.root is not None])
         played = [c for c in chords if c.root is not None]
