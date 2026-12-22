@@ -53,11 +53,14 @@ double-clickable, and can be zipped and shared as a unit.
   English on top, French solfège beneath (e.g. **Am7** / *La m7*).
 - Horizontal timeline of the whole progression laid out in bars; current chord
   highlighted, playhead sweeps, beat pulse, click-to-seek, play/pause.
+- Piano keyboard (animation only, no sound of its own) lighting up the current
+  chord's notes.
 - Low-confidence chords shown greyed with a "?".
 
 ### Bass Player Page (`bass.html`)
 
-- **Both** visualizations on one page:
+- **All three** visualizations on one page:
+  - Piano keyboard (animation only) lighting up the sounding note(s).
   - Piano-roll: notes as horizontal blocks scrolling past a playhead.
   - 4-string bass fretboard: fretted position lights up on each note.
 - Same transport controls as the chord page.
@@ -101,3 +104,4 @@ uv run analyse ~/Music/song.mp3 -o ~/Desktop --title "My Song"
 | Q13 | Low-confidence chords greyed + "?" in players, best guess kept in MIDI |
 | Q14 | `uv`-managed Python; `uv run analyse <input> [-o DIR] [--title NAME]` |
 | Q15 | Synth mode uses sampled instruments (soundfont), not oscillators |
+| +1 | (mid-build request) Both Player Pages also show a piano-keyboard animation — visual only, no extra sound |

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bass</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #12141a; --panel: #1b1e27; --text: #e8eaf0; --dim: #8a90a3;
+    --accent: #6fe3a5; --accent2: #ffb454;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 20px;
+           background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0; flex: 1; min-width: 160px;
+              white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bpm { color: var(--dim); font-size: 13px; }
+  button { background: #262b38; color: var(--text); border: 1px solid #343b4d;
+           border-radius: 8px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #2e3443; }
+  #play { font-size: 18px; width: 52px; }
+  .mode button.active { background: var(--accent); color: #0b1220; border-color: var(--accent); }
+  #time { color: var(--dim); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .section-label { color: var(--dim); font-size: 12px; text-transform: uppercase;
+                   letter-spacing: 1px; margin: 18px 20px 6px; }
+  canvas { display: block; background: var(--panel); border-radius: 10px;
+           margin: 0 16px; width: calc(100% - 32px); cursor: pointer; }
+  #note-name { text-align: center; font-size: 26px; font-weight: 700; height: 34px;
+               color: var(--accent); margin-top: 10px; }
+  #note-name small { color: var(--accent2); font-weight: 400; font-style: italic; }
+  footer { text-align: center; color: var(--dim); font-size: 12px; padding: 14px 0 18px; }
+</style>
+</head>
+<body>
+<header>
+  <button id="play">▶</button>
+  <h1 id="title"></h1>
+  <span class="bpm" id="bpm"></span>
+  <span class="mode">
+    <button data-mode="original" class="active">Original (bass stem)</button>
+    <button data-mode="synth">Synth</button>
+  </span>
+  <span id="time"></span>
+</header>
+
+<div id="note-name">&nbsp;</div>
+<div class="section-label">Keyboard</div>
+<canvas id="piano" height="100"></canvas>
+<div class="section-label">Piano roll</div>
+<canvas id="roll" height="260"></canvas>
+<div class="section-label">Fretboard</div>
+<canvas id="neck" height="190"></canvas>
+<footer>Space = play/pause · click the piano roll to seek</footer>
+
+<audio id="audio" src="assets/bass.m4a" preload="auto"></audio>
+<script src="assets/data.js"></script>
+<script src="assets/electric_bass_finger-mp3.js"></script>
+<script src="assets/player.js"></script>
+<script>
+"use strict";
+const A = window.ANALYSIS;
+const NOTES_EN = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const NOTES_FR = ["Do","Do#","Ré","Ré#","Mi","Fa","Fa#","Sol","Sol#","La","La#","Si"];
+const STRINGS = ["G","D","A","E"];        // top to bottom on the neck
+const MAX_FRET = 20;
+const PX_PER_SEC = 110;                    // piano-roll zoom
+
+document.title = A.title + " — Bass";
+document.getElementById("title").textContent = A.title;
+document.getElementById("bpm").textContent = Math.round(A.bpm) + " BPM";
+
+const events = A.bass.map(n => ({
+  start: n.start, end: n.end, pitches: [n.pitch], velocity: Math.max(0.3, n.velocity / 127),
+}));
+const font = (window.MIDI && MIDI.Soundfont && MIDI.Soundfont.electric_bass_finger) || null;
+const player = new Player({
+  audioEl: document.getElementById("audio"),
+  fontObject: font, events, duration: A.duration, gain: 0.7,
+});
+
+const pitches = A.bass.map(n => n.pitch);
+const loP = pitches.length ? Math.min(...pitches) - 2 : 28;
+const hiP = pitches.length ? Math.max(...pitches) + 2 : 50;
+
+/* ---- piano keyboard (animation only) ---- */
+const piano = pianoRenderer(document.getElementById("piano"), loP, hiP, "#6fe3a5");
+
+/* ---- piano roll ---- */
+const roll = document.getElementById("roll");
+const rctx = roll.getContext("2d");
+function sizeCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth || cv.parentElement.clientWidth;
+  cv.width = w * dpr; cv.height = cv.getAttribute("height") * dpr;
+  cv.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w, h: +cv.getAttribute("height") };
+}
+let rdim = sizeCanvas(roll);
+
+function drawRoll(t) {
+  const { w, h } = rdim;
+  rctx.clearRect(0, 0, w, h);
+  const x0 = w * 0.3;                       // playhead position on screen
+  const t2x = (tt) => x0 + (tt - t) * PX_PER_SEC;
+  const p2y = (p) => h - ((p - loP) / (hiP - loP)) * (h - 24) - 12;
+  const nh = Math.min(16, (h - 24) / (hiP - loP + 1));
+
+  for (const bt of A.beats) {
+    const x = t2x(bt);
+    if (x < -5 || x > w + 5) continue;
+    const isDown = A.downbeats.some(d => Math.abs(d - bt) < 1e-4);
+    rctx.strokeStyle = isDown ? "#3a4258" : "#242a38";
+    rctx.beginPath(); rctx.moveTo(x, 0); rctx.lineTo(x, h); rctx.stroke();
+  }
+  for (const n of A.bass) {
+    const x1 = t2x(n.start), x2 = t2x(n.end);
+    if (x2 < 0 || x1 > w) continue;
+    const active = t >= n.start && t < n.end;
+    rctx.fillStyle = active ? "#6fe3a5" : "#3e71b8";
+    rctx.beginPath();
+    rctx.roundRect(x1, p2y(n.pitch) - nh / 2, Math.max(3, x2 - x1 - 2), nh, 3);
+    rctx.fill();
+  }
+  rctx.strokeStyle = "#ffb454"; rctx.lineWidth = 2;
+  rctx.beginPath(); rctx.moveTo(x0, 0); rctx.lineTo(x0, h); rctx.stroke();
+  rctx.lineWidth = 1;
+}
+roll.addEventListener("click", (e) => {
+  const rect = roll.getBoundingClientRect();
+  const x0 = rdim.w * 0.3;
+  player.seek(player.time() + (e.clientX - rect.left - x0) / PX_PER_SEC);
+});
+
+/* ---- fretboard ---- */
+const neck = document.getElementById("neck");
+const nctx = neck.getContext("2d");
+let ndim = sizeCanvas(neck);
+
+function drawNeck(t) {
+  const { w, h } = ndim;
+  nctx.clearRect(0, 0, w, h);
+  const left = 46, right = w - 16, top = 30, bottom = h - 26;
+  const fx = (f) => left + (f / MAX_FRET) * (right - left);
+  const sy = (s) => top + (s / (STRINGS.length - 1)) * (bottom - top);
+
+  nctx.fillStyle = "#23283a";
+  nctx.fillRect(fx(0), top - 12, fx(MAX_FRET) - fx(0), bottom - top + 24);
+  for (let f = 0; f <= MAX_FRET; f++) {
+    nctx.strokeStyle = f === 0 ? "#aab" : "#3a4258";
+    nctx.lineWidth = f === 0 ? 4 : 1;
+    nctx.beginPath(); nctx.moveTo(fx(f), top - 12); nctx.lineTo(fx(f), bottom + 12); nctx.stroke();
+    if ([3,5,7,9,12,15,17,19].includes(f)) {
+      nctx.fillStyle = "#8a90a3"; nctx.font = "10px sans-serif"; nctx.textAlign = "center";
+      nctx.fillText(f, (fx(f) + fx(f - 1)) / 2, h - 8);
+      nctx.fillStyle = "#333a4e";
+      nctx.beginPath();
+      nctx.arc((fx(f) + fx(f-1)) / 2, (top + bottom) / 2, f === 12 ? 5 : 4, 0, 7);
+      nctx.fill();
+    }
+  }
+  nctx.lineWidth = 1;
+  STRINGS.forEach((name, s) => {
+    nctx.strokeStyle = "#7c849c";
+    nctx.lineWidth = 1 + s * 0.6;           // thicker = lower string
+    nctx.beginPath(); nctx.moveTo(fx(0), sy(s)); nctx.lineTo(fx(MAX_FRET), sy(s)); nctx.stroke();
+    nctx.fillStyle = "#8a90a3"; nctx.font = "12px sans-serif"; nctx.textAlign = "right";
+    nctx.fillText(name, left - 14, sy(s) + 4);
+  });
+  nctx.lineWidth = 1;
+
+  const active = A.bass.filter(n => t >= n.start && t < n.end);
+  for (const n of active) {
+    const s = 3 - n.string;                  // data: 0=E(bottom) -> canvas row
+    const x = n.fret === 0 ? fx(0) - 10 : (fx(n.fret) + fx(n.fret - 1)) / 2;
+    nctx.fillStyle = "#6fe3a5";
+    nctx.beginPath(); nctx.arc(x, sy(s), 11, 0, 7); nctx.fill();
+    nctx.fillStyle = "#0b1220"; nctx.font = "bold 11px sans-serif"; nctx.textAlign = "center";
+    nctx.fillText(n.fret, x, sy(s) + 4);
+  }
+}
+
+/* ---- note name display ---- */
+const nameEl = document.getElementById("note-name");
+function noteName(p) {
+  const oct = Math.floor(p / 12) - 1;
+  return NOTES_EN[p % 12] + oct + ' <small>' + NOTES_FR[p % 12] + "</small>";
+}
+
+player.onTick((t) => {
+  drawRoll(t);
+  drawNeck(t);
+  const sounding = A.bass.filter(n => t >= n.start && t < n.end);
+  piano.draw(new Set(sounding.map(n => n.pitch)));
+  nameEl.innerHTML = sounding.length ? noteName(sounding[0].pitch) : "&nbsp;";
+});
+
+window.addEventListener("resize", () => {
+  rdim = sizeCanvas(roll); ndim = sizeCanvas(neck);
+  drawRoll(player.time()); drawNeck(player.time());
+});
+
+setupTransport(player, {
+  playBtn: document.getElementById("play"),
+  modeBtns: [...document.querySelectorAll(".mode button")],
+  timeLabel: document.getElementById("time"),
+});
+player.seek(0);
+</script>
+</body>
+</html>
