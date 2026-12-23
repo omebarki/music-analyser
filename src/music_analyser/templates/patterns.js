@@ -90,6 +90,41 @@ function skank(len) {
   return hits;
 }
 
+/* Strummed folk guitar, read off the guitar of Idir's "Zwit Rwit": a two-bar
+   figure in 16ths, anchored on the chord change. Call: 3+3+2 (full downstroke,
+   bright upstroke, low downstroke). Answer: the downbeat stays tied, then
+   low · bright · mid · low. The guitar's voicing is kept: open fifths at the
+   bottom, the third on top. Upstrokes list their notes top-down, so they roll
+   from the treble strings like the real thing. */
+function guitarTones(n) {
+  const u = upperOf(n), root = u[0];
+  const fifth = u.find((p) => [6, 7, 8].includes(p - root)) || root + 7;
+  const colour = u.filter((p) => p !== root && p !== fifth)       // thirds/sus go on top,
+    .map((p) => (p < fifth ? p + 12 : p));                        // 6ths/7ths stay inside
+  return { bass: n[0], root, fifth, colour };
+}
+const asc = (a) => [...new Set(a)].sort((x, y) => x - y);
+const STRUM = {
+  full: (n) => { const g = guitarTones(n); return asc([g.bass, g.fifth - 12, g.root, g.fifth, g.root + 12, ...g.colour]); },
+  low: (n) => { const g = guitarTones(n); return asc([g.bass, g.fifth - 12, g.root, g.fifth]); },
+  mid: (n) => { const g = guitarTones(n); return asc([g.root, g.fifth, g.root + 12]); },
+  bright: (n) => { const g = guitarTones(n); return asc([g.root, g.fifth, g.root + 12, ...g.colour]).reverse(); },
+  ghost: (n) => { const g = guitarTones(n); return [g.fifth, g.root]; },
+};
+/* [16th slot, strum, velocity, length in beats (omitted = rings to the next strum)] */
+const STRUM_CALL = [[0, "full", 0.9], [2, "ghost", 0.4, 0.2], [3, "bright", 0.8], [6, "low", 0.84, 1]];
+const STRUM_ANSWER = [[2, "low", 0.78], [3, "bright", 0.76], [4, "mid", 0.6], [6, "low", 0.76, 0.5]];
+
+function kabyleGuitar(len, sinceChord) {
+  const hits = [];
+  for (let half = 0; half < len; half += 2) {
+    const answer = Math.floor(sinceChord(half) / 2 + 0.01) % 2 === 1;
+    for (const [slot, strum, vel, dur] of answer ? STRUM_ANSWER : STRUM_CALL)
+      hits.push({ pos: half + slot / 4, pick: STRUM[strum], vel, dur });
+  }
+  return hits;
+}
+
 const PATTERN_GROUPS = [
   { name: "Général", patterns: [
     { id: "groove", label: "Groove du morceau", hint: "Rythme appris de la batterie/basse du morceau", needsComp: true },
@@ -112,6 +147,7 @@ const PATTERN_GROUPS = [
     { id: "rai", label: "Raï", hint: "Basse syncopée 3+2+3, accords en réponse", bar: steps("D-TD-DTT", 2) },
     { id: "kabyle44", label: "Kabyle 4/4", hint: "Jeu de mandole : basse alternée fondamentale/quinte, accords", bar: steps("D-TTF-T-", 2) },
     { id: "kabyle68", label: "Kabyle 6/8", hint: "Balancement ternaire 3+3 (chaâbi / berouali)", bar: steps("D-TT-T", 3) },
+    { id: "kabyleguitar", label: "Guitare kabyle", hint: "Rasgueado de guitare façon Idir (« Zwit Rwit ») : 3+3+2 puis réponse syncopée, quintes à vide et tierce à l'aigu", bar: kabyleGuitar },
   ]},
 ];
 
@@ -161,7 +197,13 @@ function accompaniment(A) {
   function fromBars(barFn) {
     const events = [];
     for (const [start, len] of bars) {
-      const hits = barFn(Math.round(len) || 1).filter((h) => h.pos < len - 0.01);
+      /* beats since the chord sounding at this bar position began: lets a
+         pattern run a phrase longer than one bar, anchored on chord changes */
+      const sinceChord = (p) => {
+        const chord = chordAt(timeAt(start + p) + 0.02);
+        return chord ? start + p - posAt(chord.start) : 0;
+      };
+      const hits = barFn(Math.round(len) || 1, sinceChord).filter((h) => h.pos < len - 0.01);
       for (const cs of chordStarts) {             // restrike a chord that changes between hits
         const rel = cs - start;
         if (rel < 0 || rel >= len) continue;

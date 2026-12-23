@@ -98,8 +98,12 @@ browser from the chords and the Beat Grid, so it follows the real tempo):
 - *Général*: groove (the Comping Plan, exported to `data.js`), plaqué, pompe,
   ballade 1·5·10, arpège, Alberti, stride/valse, Charleston, bossa nova, reggae.
 - *Oriental · Maghreb*: maqsoum, baladi, saïdi, malfouf, ayoub, raï, kabyle 4/4,
-  kabyle 6/8. Percussion rhythms are transposed to the keyboard: dum → left-hand
-  bass, tak → right-hand chord.
+  kabyle 6/8, guitare kabyle. Percussion rhythms are transposed to the keyboard:
+  dum → left-hand bass, tak → right-hand chord. *Guitare kabyle* is the strummed
+  guitar of Idir's "Zwit Rwit", read off its guitar Stem: a two-bar figure in
+  16ths anchored on the chord change (3+3+2, then a syncopated answer whose
+  downbeat stays tied), voiced like the guitar — open fifths below, third on
+  top — with upstrokes rolled top-down.
 
 Picking a pattern switches to synth mode; the choice is remembered per browser.
 
