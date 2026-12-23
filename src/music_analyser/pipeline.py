@@ -58,7 +58,7 @@ def run(input_arg: str, out_root: Path, title_override: str | None = None) -> Pa
         print(f"  {midi_path.name} (import into GarageBand)")
 
         _step(8, steps, "Building player pages")
-        players.build_output(out_dir, src.title, grid, chords, bass_notes,
+        players.build_output(out_dir, src.title, grid, chords, bass_notes, drum_hits,
                              original_m4a, bass_m4a)
 
     print(f"\nDone in {time.time() - t0:.0f}s -> {out_dir}")

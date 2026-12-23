@@ -30,7 +30,11 @@ The detected tempo and beat/bar positions of the **Source**. **Chord Progression
 
 **Comping Plan**:
 The rhythm the MIDI piano plays the **Chord Progression** with, derived from the **Source**'s own groove (percussion accents, or **Bass Line** onsets when there are no drums) instead of one strike per chord.
-_Avoid_: humanization (that's only the rendering touch: roll, jitter, voicing), accompaniment pattern
+_Avoid_: humanization (that's only the rendering touch: roll, jitter, voicing), accompaniment pattern (a fixed style, see below)
+
+**Accompaniment Pattern**:
+A fixed, style-named way of playing the **Chord Progression** on the piano (Alberti, stride, maqsoum, kabyle 6/8…), chosen by toggle on the chords **Player Page** and heard in synth mode. Unlike the **Comping Plan**, it ignores the **Source**'s groove: the same figure repeats every bar. The **Comping Plan** itself is offered in the palette as the "groove" choice.
+_Avoid_: style, rhythm preset
 
 **Analysis**:
 One run of the pipeline over one **Source**, producing one output folder containing the MIDI file and both **Player Pages**.

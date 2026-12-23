@@ -12,16 +12,19 @@ import urllib.request
 from dataclasses import asdict
 from pathlib import Path
 
+from . import comping
+
 TEMPLATES = Path(__file__).parent / "templates"
 SOUNDFONT_CACHE = Path.home() / ".cache" / "music-analyser" / "soundfonts"
 SOUNDFONT_BASE = "https://raw.githubusercontent.com/gleitz/midi-js-soundfonts/gh-pages/FluidR3_GM"
 SOUNDFONTS = ["acoustic_grand_piano-mp3.js", "electric_bass_finger-mp3.js"]
 
 
-def build_output(out_dir: Path, title: str, grid, chords, bass_notes,
+def build_output(out_dir: Path, title: str, grid, chords, bass_notes, drum_hits,
                  original_m4a: Path, bass_m4a: Path) -> None:
     assets = out_dir / "assets"
     assets.mkdir(parents=True, exist_ok=True)
+    strikes = comping.plan(grid, chords, drum_hits, bass_notes)
 
     data = {
         "title": title,
@@ -42,6 +45,15 @@ def build_output(out_dir: Path, title: str, grid, chords, bass_notes,
             {k: v for k, v in asdict(n).items() if k not in ("start_pos", "end_pos")}
             for n in bass_notes
         ],
+        # Comping Plan on the real-audio timeline: the "groove" pattern.
+        "comp": [
+            {
+                "s": round(grid.position_to_time(st.pos), 4),
+                "e": round(grid.position_to_time(st.end_pos), 4),
+                "p": st.pitches, "v": st.velocity, "st": int(st.stab),
+            }
+            for st in strikes
+        ],
     }
     (assets / "data.js").write_text(
         "window.ANALYSIS = " + json.dumps(data, ensure_ascii=False) + ";\n",
@@ -51,6 +63,7 @@ def build_output(out_dir: Path, title: str, grid, chords, bass_notes,
     shutil.copy2(TEMPLATES / "chords.html", out_dir / "chords.html")
     shutil.copy2(TEMPLATES / "bass.html", out_dir / "bass.html")
     shutil.copy2(TEMPLATES / "player.js", assets / "player.js")
+    shutil.copy2(TEMPLATES / "patterns.js", assets / "patterns.js")
 
     for name in SOUNDFONTS:
         cached = _soundfont(name)

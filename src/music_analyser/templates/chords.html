@@ -24,6 +24,13 @@
   .mode button.active { background: var(--accent); color: #0b1220; border-color: var(--accent); }
   #time { color: var(--dim); font-variant-numeric: tabular-nums; font-size: 13px; }
 
+  #patterns { padding: 12px 20px 0; display: flex; flex-direction: column; gap: 8px; }
+  .pgroup { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pgroup .gname { color: var(--dim); font-size: 12px; width: 130px; }
+  .pgroup button { padding: 5px 11px; font-size: 13px; border-radius: 999px; }
+  .pgroup button.active { background: var(--accent2); color: #0b1220; border-color: var(--accent2); }
+  #pattern-hint { color: var(--dim); font-size: 12px; min-height: 16px; padding-left: 136px; }
+
   #now { text-align: center; padding: 40px 20px 10px; }
   #chord-en { font-size: 96px; font-weight: 700; line-height: 1;
               transition: transform 80ms ease-out; display: inline-block; }
@@ -68,6 +75,8 @@
   <span id="time"></span>
 </header>
 
+<div id="patterns"><div id="pattern-hint"></div></div>
+
 <div id="now">
   <div id="chord-en">–</div>
   <div id="chord-fr">&nbsp;</div>
@@ -79,12 +88,13 @@
 <div id="timeline-wrap">
   <div id="timeline"><div id="playhead"></div></div>
 </div>
-<footer>Space = play/pause · click the timeline to seek · greyed “?” chords are low-confidence</footer>
+<footer>Space = play/pause · click the timeline to seek · pick an accompaniment pattern to hear it in Synth mode · greyed “?” chords are low-confidence</footer>
 
 <audio id="audio" src="assets/original.m4a" preload="auto"></audio>
 <script src="assets/data.js"></script>
 <script src="assets/acoustic_grand_piano-mp3.js"></script>
 <script src="assets/player.js"></script>
+<script src="assets/patterns.js"></script>
 <script>
 "use strict";
 const A = window.ANALYSIS;
@@ -95,13 +105,49 @@ document.getElementById("title").textContent = A.title;
 document.getElementById("bpm").textContent = Math.round(A.bpm) + " BPM";
 
 const playedChords = A.chords.filter(c => c.notes.length);
-const events = playedChords.map(c => ({ start: c.start, end: c.end, pitches: c.notes, velocity: 0.75 }));
+const comp = accompaniment(A);
+const PATTERN_KEY = "music-analyser.pattern";
+let patternId = localStorage.getItem(PATTERN_KEY);
+if (!comp.groups.some(g => g.patterns.some(p => p.id === patternId))) patternId = comp.defaultId;
 
 const font = (window.MIDI && MIDI.Soundfont && MIDI.Soundfont.acoustic_grand_piano) || null;
 const player = new Player({
   audioEl: document.getElementById("audio"),
-  fontObject: font, events, duration: A.duration, gain: 0.5,
+  fontObject: font, events: comp.events(patternId), duration: A.duration, gain: 0.5,
 });
+
+/* ---- accompaniment pattern palette (heard in Synth mode) ---- */
+const patternsEl = document.getElementById("patterns");
+const hintEl = document.getElementById("pattern-hint");
+const patternBtns = [];
+function showPattern(p) {
+  patternBtns.forEach(({ btn, p: q }) => btn.classList.toggle("active", q.id === p.id));
+  hintEl.textContent = p.hint;
+}
+for (const g of comp.groups) {
+  const row = document.createElement("div");
+  row.className = "pgroup";
+  const name = document.createElement("span");
+  name.className = "gname";
+  name.textContent = g.name;
+  row.appendChild(name);
+  for (const p of g.patterns) {
+    const btn = document.createElement("button");
+    btn.textContent = p.label;
+    btn.title = p.hint;
+    btn.addEventListener("click", () => {
+      patternId = p.id;
+      localStorage.setItem(PATTERN_KEY, p.id);
+      showPattern(p);
+      player.setEvents(comp.events(p.id));
+      if (player.mode !== "synth") document.querySelector('.mode button[data-mode="synth"]').click();
+    });
+    patternBtns.push({ btn, p });
+    row.appendChild(btn);
+  }
+  patternsEl.insertBefore(row, hintEl);
+}
+showPattern(patternBtns.find(({ p }) => p.id === patternId).p);
 
 /* ---- timeline ---- */
 const tl = document.getElementById("timeline");

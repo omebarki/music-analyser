@@ -43,7 +43,7 @@ class Soundfont {
 /* Transport with two modes.
    'original': an <audio> element provides sound and the clock.
    'synth': Web Audio renders events; our own clock (AudioContext based).
-   Events: {start, end, pitches:[midi], velocity 0..1} rendered via the soundfont. */
+   Events: {start, end, pitches:[midi], velocity 0..1, roll?} rendered via the soundfont. */
 class Player {
   constructor({ audioEl, fontObject, events, duration, gain = 0.5 }) {
     this.audioEl = audioEl;
@@ -115,6 +115,16 @@ class Player {
     this._emit();
   }
 
+  setEvents(events) {
+    this.events = events;
+    if (this.playing && this.mode === "synth") {
+      this.songTime = this.time();
+      this._stopSources();
+      this._ctxStart = this.ctx.currentTime;
+      this._scheduleFrom(this.songTime);
+    }
+  }
+
   async _scheduleFrom(songTime) {
     const upcoming = this.events.filter((e) => e.end > songTime + 0.02);
     await this.font.preload(upcoming.slice(0, 80).flatMap((e) => e.pitches));
@@ -124,7 +134,10 @@ class Player {
       const when = base + Math.max(0, e.start - songTime);
       const dur = e.end - e.start - offset;
       if (dur <= 0.02) continue;
-      for (const midi of e.pitches) this._playNote(midi, when, offset, dur, e.velocity || 0.8);
+      e.pitches.forEach((midi, i) => {           // e.roll: bottom-up stagger of a rolled chord
+        const lag = offset > 0 ? 0 : i * (e.roll || 0);
+        if (dur - lag > 0.02) this._playNote(midi, when + lag, offset, dur - lag, e.velocity || 0.8);
+      });
     }
   }
 

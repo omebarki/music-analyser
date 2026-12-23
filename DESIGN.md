@@ -90,6 +90,18 @@ bass stem on the bass page):
 - *Synth*: sampled instruments (soundfont-based JS player, ~2 MB of piano/bass
   samples cached in `assets/`) rendering exactly what was detected.
 
+On the chord page, synth mode plays the progression through an **Accompaniment
+Pattern** picked from a toggle palette (`templates/patterns.js`, generated in the
+browser from the chords and the Beat Grid, so it follows the real tempo):
+
+- *Général*: groove (the Comping Plan, exported to `data.js`), plaqué, pompe,
+  ballade 1·5·10, arpège, Alberti, stride/valse, Charleston, bossa nova, reggae.
+- *Oriental · Maghreb*: maqsoum, baladi, saïdi, malfouf, ayoub, raï, kabyle 4/4,
+  kabyle 6/8. Percussion rhythms are transposed to the keyboard: dum → left-hand
+  bass, tak → right-hand chord.
+
+Picking a pattern switches to synth mode; the choice is remembered per browser.
+
 ## CLI
 
 ```
