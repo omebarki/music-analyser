@@ -88,7 +88,7 @@
 <div id="timeline-wrap">
   <div id="timeline"><div id="playhead"></div></div>
 </div>
-<footer>Space = play/pause · click the timeline to seek · pick an accompaniment pattern to hear it in Synth mode · greyed “?” chords are low-confidence</footer>
+<footer>Space = play/pause · click the timeline to seek · pick an accompaniment pattern to hear it in Synth mode and watch its notes on the keyboard · greyed “?” chords are low-confidence</footer>
 
 <audio id="audio" src="assets/original.m4a" preload="auto"></audio>
 <script src="assets/data.js"></script>
@@ -104,7 +104,6 @@ document.title = A.title + " — Chords";
 document.getElementById("title").textContent = A.title;
 document.getElementById("bpm").textContent = Math.round(A.bpm) + " BPM";
 
-const playedChords = A.chords.filter(c => c.notes.length);
 const comp = accompaniment(A);
 const PATTERN_KEY = "music-analyser.pattern";
 let patternId = localStorage.getItem(PATTERN_KEY);
@@ -113,8 +112,20 @@ if (!comp.groups.some(g => g.patterns.some(p => p.id === patternId))) patternId 
 const font = (window.MIDI && MIDI.Soundfont && MIDI.Soundfont.acoustic_grand_piano) || null;
 const player = new Player({
   audioEl: document.getElementById("audio"),
-  fontObject: font, events: comp.events(patternId), duration: A.duration, gain: 0.5,
+  fontObject: font, events: [], duration: A.duration, gain: 0.5,
 });
+
+/* ---- piano keyboard (animation only): the notes the pattern holds down ---- */
+const piano = pianoRenderer(document.getElementById("piano"), 36, 71, "#5aa9ff");
+let pianoKeys = keyTimeline([]);
+function usePattern(id) {
+  const events = comp.events(id);
+  pianoKeys = keyTimeline(events);
+  if (pianoKeys.lo !== null) piano.setRange(pianoKeys.lo, pianoKeys.hi);   // fit the pattern's span
+  player.setEvents(events);
+  piano.draw(pianoKeys.at(player.time()));
+}
+usePattern(patternId);
 
 /* ---- accompaniment pattern palette (heard in Synth mode) ---- */
 const patternsEl = document.getElementById("patterns");
@@ -139,7 +150,7 @@ for (const g of comp.groups) {
       patternId = p.id;
       localStorage.setItem(PATTERN_KEY, p.id);
       showPattern(p);
-      player.setEvents(comp.events(p.id));
+      usePattern(p.id);
       if (player.mode !== "synth") document.querySelector('.mode button[data-mode="synth"]').click();
     });
     patternBtns.push({ btn, p });
@@ -181,14 +192,6 @@ tl.addEventListener("click", (e) => {
   player.seek((e.clientX - rect.left) / PX_PER_SEC);
 });
 
-/* ---- piano keyboard (animation only) ---- */
-const allChordNotes = playedChords.flatMap(c => c.notes);
-const piano = pianoRenderer(
-  document.getElementById("piano"),
-  allChordNotes.length ? Math.min(...allChordNotes) : 36,
-  allChordNotes.length ? Math.max(...allChordNotes) : 71,
-  "#5aa9ff");
-
 /* ---- big chord + beat pulse ---- */
 const now = document.getElementById("now");
 const enEl = document.getElementById("chord-en");
@@ -211,7 +214,7 @@ player.onTick((t) => {
   for (const { el, c: sc } of segEls)
     el.classList.toggle("current", t >= sc.start && t < sc.end);
 
-  piano.draw(new Set(currentSeg ? currentSeg.notes : []));
+  piano.draw(pianoKeys.at(t));
 
   const b = beatIndexAt(A.beats, t);
   if (b !== lastBeat && player.playing) {

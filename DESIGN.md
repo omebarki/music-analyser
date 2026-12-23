@@ -68,8 +68,9 @@ double-clickable, and can be zipped and shared as a unit.
   English on top, French solfège beneath (e.g. **Am7** / *La m7*).
 - Horizontal timeline of the whole progression laid out in bars; current chord
   highlighted, playhead sweeps, beat pulse, click-to-seek, play/pause.
-- Piano keyboard (animation only, no sound of its own) lighting up the current
-  chord's notes.
+- Piano keyboard (animation only, no sound of its own) lighting up, in real
+  time, the notes the selected Accompaniment Pattern holds down (in both
+  playback modes); its range fits the pattern's span.
 - Low-confidence chords shown greyed with a "?".
 
 ### Bass Player Page (`bass.html`)

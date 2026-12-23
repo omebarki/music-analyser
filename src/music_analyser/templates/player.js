@@ -61,6 +61,7 @@ class Player {
     this.tickCbs = [];
     this._raf = null;
     this._ctxStart = 0;
+    this._run = 0;            // bumped by every (re)schedule and stop
     audioEl.addEventListener("ended", () => this.pause());
   }
 
@@ -126,9 +127,13 @@ class Player {
   }
 
   async _scheduleFrom(songTime) {
+    const run = ++this._run;
     const upcoming = this.events.filter((e) => e.end > songTime + 0.02);
     await this.font.preload(upcoming.slice(0, 80).flatMap((e) => e.pitches));
+    if (run !== this._run) return;               // stopped or rescheduled while decoding
     const base = this.ctx.currentTime;
+    this._ctxStart = base;                       // decoding took time: restart the clock
+    this.songTime = songTime;                    // with the sound, so the animation stays in sync
     for (const e of upcoming) {
       const offset = Math.max(0, songTime - e.start);
       const when = base + Math.max(0, e.start - songTime);
@@ -165,6 +170,7 @@ class Player {
   }
 
   _stopSources() {
+    this._run++;
     for (const { node, g } of this.sources) {
       try { node.stop(); } catch (e) { /* already stopped */ }
       try { node.disconnect(); g.disconnect(); } catch (e) {}
@@ -186,33 +192,38 @@ class Player {
 }
 
 /* ---- piano keyboard animation (visual only, no sound of its own) ----
-   Lights up the active MIDI notes: the current chord on the chords page,
-   the sounding bass note(s) on the bass page. */
+   Lights up the active MIDI notes: the notes the Accompaniment Pattern is
+   holding down on the chords page, the sounding bass note(s) on the bass page. */
 function pianoRenderer(canvas, loMidi, hiMidi, accent) {
-  const lo = loMidi - (loMidi % 12);            // round out to full octaves
-  const hi = hiMidi + (11 - (hiMidi % 12));
   const BLACK = new Set([1, 3, 6, 8, 10]);
   const ctx = canvas.getContext("2d");
-  let dims = null;
+  const cssH = +canvas.getAttribute("height");   // read once: sizing the backing store rewrites it
+  canvas.style.height = cssH + "px";
+  let dims = null, shown = new Set();
+  let whites, keys;                              // midi -> geometry
 
-  const whites = [];
-  const keys = [];                               // midi -> geometry
-  for (let m = lo; m <= hi; m++) {
-    const black = BLACK.has(m % 12);
-    if (!black) whites.push(m);
-    keys.push({ midi: m, black });
+  function setRange(loMidi, hiMidi) {
+    const lo = loMidi - (loMidi % 12);           // round out to full octaves
+    const hi = hiMidi + (11 - (hiMidi % 12));
+    whites = []; keys = [];
+    for (let m = lo; m <= hi; m++) {
+      const black = BLACK.has(m % 12);
+      if (!black) whites.push(m);
+      keys.push({ midi: m, black });
+    }
   }
+  setRange(loMidi, hiMidi);
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth || canvas.parentElement.clientWidth;
-    const h = +canvas.getAttribute("height");
-    canvas.width = w * dpr; canvas.height = h * dpr;
+    canvas.width = w * dpr; canvas.height = cssH * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    dims = { w, h };
+    dims = { w, h: cssH };
   }
 
   function draw(activeSet) {
+    shown = activeSet;
     if (!dims) resize();
     const { w, h } = dims;
     const pad = 10, top = 6;
@@ -247,8 +258,32 @@ function pianoRenderer(canvas, loMidi, hiMidi, accent) {
     }
   }
 
-  window.addEventListener("resize", () => { resize(); });
-  return { draw, resize };
+  window.addEventListener("resize", () => { resize(); draw(shown); });   // resizing wipes the canvas
+  return { draw, resize, setRange };
+}
+
+/* Which keys a list of Player events holds down over time. Rolled chords come
+   in bottom-up like the synth plays them, and a key is let go just before it is
+   struck again, so repeated notes visibly re-strike instead of staying lit. */
+function keyTimeline(events) {
+  const RESTRIKE_GAP = 0.05;
+  const notes = [];
+  for (const e of events)
+    e.pitches.forEach((midi, i) => notes.push({ midi, on: e.start + i * (e.roll || 0), off: e.end }));
+  notes.sort((a, b) => a.midi - b.midi || a.on - b.on);
+  notes.forEach((n, i) => {
+    const again = notes[i + 1];
+    if (again && again.midi === n.midi) n.off = Math.min(n.off, again.on - RESTRIKE_GAP);
+  });
+  return {
+    lo: notes.length ? notes[0].midi : null,
+    hi: notes.length ? notes[notes.length - 1].midi : null,
+    at(t) {
+      const down = new Set();
+      for (const n of notes) if (t >= n.on && t < n.off) down.add(n.midi);
+      return down;
+    },
+  };
 }
 
 /* ---- shared UI helpers ---- */
